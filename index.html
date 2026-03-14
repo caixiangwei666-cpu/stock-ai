@@ -1,0 +1,2324 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>A股掌上盯盘助手</title>
+  <style>
+    :root {
+      --bg: #f5efe2;
+      --paper: rgba(255, 250, 242, 0.84);
+      --paper-strong: #fffaf2;
+      --ink: #1f1a17;
+      --muted: #7e6f64;
+      --line: rgba(58, 39, 24, 0.12);
+      --rise: #c43c2f;
+      --fall: #157a52;
+      --accent: #b06a1c;
+      --accent-deep: #5c3310;
+      --gold: #f2b74b;
+      --shadow: 0 22px 60px rgba(73, 44, 16, 0.16);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html,
+    body {
+      margin: 0;
+      min-height: 100%;
+    }
+
+    body {
+      font-family: "Avenir Next", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at top left, rgba(255, 255, 255, 0.7), transparent 28%),
+        radial-gradient(circle at bottom right, rgba(240, 196, 100, 0.22), transparent 24%),
+        linear-gradient(180deg, #efe1c6 0%, #f7f1e6 38%, #efe8d8 100%);
+      padding: 18px 14px 28px;
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background-image:
+        linear-gradient(rgba(90, 62, 28, 0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(90, 62, 28, 0.04) 1px, transparent 1px);
+      background-size: 24px 24px;
+      mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.45), transparent 78%);
+    }
+
+    .app {
+      position: relative;
+      width: min(100%, 460px);
+      margin: 0 auto;
+      padding: 20px;
+      border: 1px solid rgba(255, 255, 255, 0.55);
+      border-radius: 28px;
+      background: var(--paper);
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(18px);
+      overflow: hidden;
+    }
+
+    .app::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background:
+        radial-gradient(circle at 85% 10%, rgba(242, 183, 75, 0.22), transparent 18%),
+        radial-gradient(circle at 20% 0%, rgba(176, 106, 28, 0.14), transparent 20%);
+    }
+
+    .topbar,
+    .section,
+    .hero,
+    .signal-list,
+    .tips {
+      position: relative;
+      z-index: 1;
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 12px;
+      border-radius: 999px;
+      background: rgba(91, 56, 16, 0.08);
+      color: var(--accent-deep);
+      font-size: 0.76rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    h1 {
+      margin: 14px 0 8px;
+      font-size: clamp(2rem, 8vw, 3.1rem);
+      line-height: 0.95;
+      letter-spacing: -0.06em;
+    }
+
+    .subtitle {
+      margin: 0;
+      color: var(--muted);
+      line-height: 1.6;
+      font-size: 0.97rem;
+    }
+
+    .section {
+      margin-top: 18px;
+      padding: 16px;
+      border: 1px solid var(--line);
+      border-radius: 22px;
+      background: rgba(255, 251, 246, 0.76);
+    }
+
+    .section-title {
+      margin: 0 0 12px;
+      font-size: 0.98rem;
+      color: var(--muted);
+      letter-spacing: 0.04em;
+    }
+
+    .config-grid {
+      display: grid;
+      gap: 10px;
+    }
+
+    .config-note {
+      margin: 10px 0 0;
+      color: var(--muted);
+      line-height: 1.6;
+      font-size: 0.88rem;
+    }
+
+    .search-row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 10px;
+    }
+
+    .input {
+      width: 100%;
+      padding: 14px 16px;
+      border: 1px solid rgba(91, 56, 16, 0.12);
+      border-radius: 16px;
+      background: rgba(255, 255, 255, 0.86);
+      font: inherit;
+      color: var(--ink);
+      outline: none;
+    }
+
+    .input:focus {
+      border-color: rgba(176, 106, 28, 0.45);
+      box-shadow: 0 0 0 4px rgba(176, 106, 28, 0.1);
+    }
+
+    .button {
+      border: 0;
+      border-radius: 16px;
+      padding: 14px 16px;
+      font: inherit;
+      font-weight: 800;
+      cursor: pointer;
+      color: #fff9f0;
+      background: linear-gradient(135deg, #b56b22, #7a4217);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2);
+    }
+
+    .button.secondary {
+      color: var(--accent-deep);
+      background: rgba(95, 57, 17, 0.08);
+      box-shadow: none;
+    }
+
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .chip {
+      border: 0;
+      padding: 10px 12px;
+      border-radius: 999px;
+      background: rgba(95, 57, 17, 0.08);
+      color: var(--accent-deep);
+      font: inherit;
+      font-size: 0.9rem;
+      cursor: pointer;
+    }
+
+    .hero {
+      margin-top: 18px;
+      padding: 18px;
+      border-radius: 26px;
+      color: #fff8f1;
+      background:
+        radial-gradient(circle at top right, rgba(255, 255, 255, 0.14), transparent 26%),
+        linear-gradient(135deg, #351d10 0%, #6f3917 46%, #a85c1d 100%);
+    }
+
+    .hero-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .stock-name {
+      margin: 0;
+      font-size: 1.7rem;
+      letter-spacing: -0.04em;
+    }
+
+    .stock-meta {
+      margin-top: 6px;
+      color: rgba(255, 244, 232, 0.72);
+      font-size: 0.93rem;
+    }
+
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      padding: 8px 12px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.14);
+      font-size: 0.83rem;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .hero-tags {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 8px;
+    }
+
+    .tag.source-tag {
+      background: rgba(242, 183, 75, 0.2);
+    }
+
+    .price {
+      margin: 18px 0 8px;
+      font-size: clamp(2.4rem, 11vw, 4rem);
+      line-height: 0.9;
+      letter-spacing: -0.08em;
+      font-weight: 900;
+    }
+
+    .delta {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      font-size: 1rem;
+      font-weight: 700;
+      color: rgba(255, 246, 237, 0.88);
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 16px;
+    }
+
+    .stat-card {
+      padding: 14px;
+      border-radius: 18px;
+      background: rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .stat-label {
+      display: block;
+      color: rgba(255, 244, 232, 0.68);
+      font-size: 0.8rem;
+      margin-bottom: 6px;
+    }
+
+    .stat-value {
+      font-size: 1.18rem;
+      font-weight: 800;
+    }
+
+    .signal-list {
+      display: grid;
+      gap: 12px;
+      margin-top: 18px;
+    }
+
+    .global-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 18px;
+    }
+
+    .global-card {
+      padding: 14px;
+      border-radius: 18px;
+      border: 1px solid var(--line);
+      background: rgba(255, 251, 246, 0.92);
+    }
+
+    .global-name {
+      display: block;
+      margin-bottom: 8px;
+      color: var(--muted);
+      font-size: 0.82rem;
+    }
+
+    .global-price {
+      display: block;
+      font-size: 1.15rem;
+      font-weight: 900;
+    }
+
+    .global-change {
+      margin-top: 4px;
+      font-size: 0.9rem;
+      font-weight: 700;
+    }
+
+    .mood-card {
+      margin-top: 18px;
+      padding: 16px;
+      border-radius: 22px;
+      background: linear-gradient(180deg, rgba(252, 243, 221, 0.96), rgba(255, 250, 241, 0.96));
+      border: 1px solid rgba(176, 106, 28, 0.16);
+    }
+
+    .mood-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 8px;
+    }
+
+    .mood-title {
+      margin: 0;
+      font-size: 1rem;
+      font-weight: 900;
+    }
+
+    .mood-badge {
+      padding: 7px 11px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 900;
+      color: #fff7ef;
+      background: linear-gradient(135deg, #8d4b16, #c98728);
+    }
+
+    .mood-text {
+      margin: 0;
+      color: #5f4a39;
+      line-height: 1.65;
+      font-size: 0.93rem;
+    }
+
+    .sector-card {
+      margin-top: 18px;
+      padding: 18px;
+      border-radius: 24px;
+      background: linear-gradient(180deg, rgba(255, 248, 233, 0.96), rgba(255, 252, 246, 0.96));
+      border: 1px solid rgba(176, 106, 28, 0.16);
+    }
+
+    .sector-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 10px;
+    }
+
+    .sector-title {
+      margin: 0;
+      font-size: 1.05rem;
+      font-weight: 900;
+    }
+
+    .sector-badge {
+      padding: 7px 11px;
+      border-radius: 999px;
+      background: rgba(91, 56, 16, 0.08);
+      color: var(--accent-deep);
+      font-size: 0.82rem;
+      font-weight: 900;
+    }
+
+    .sector-name {
+      margin: 0 0 10px;
+      font-size: 1.32rem;
+      letter-spacing: -0.04em;
+    }
+
+    .sector-copy {
+      margin: 0;
+      color: #5f4a39;
+      line-height: 1.7;
+      font-size: 0.94rem;
+    }
+
+    .sector-grid {
+      display: grid;
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    .idea-list {
+      display: grid;
+      gap: 12px;
+      margin-top: 14px;
+    }
+
+    .flow-card {
+      margin-top: 18px;
+      padding: 18px;
+      border-radius: 24px;
+      background: linear-gradient(180deg, rgba(247, 240, 225, 0.96), rgba(255, 252, 246, 0.96));
+      border: 1px solid rgba(176, 106, 28, 0.16);
+    }
+
+    .flow-list {
+      display: grid;
+      gap: 12px;
+      margin-top: 12px;
+    }
+
+    .overview-card {
+      margin-top: 18px;
+      padding: 18px;
+      border-radius: 24px;
+      background: linear-gradient(180deg, rgba(255, 245, 220, 0.98), rgba(255, 252, 244, 0.98));
+      border: 1px solid rgba(176, 106, 28, 0.18);
+    }
+
+    .idea-card {
+      padding: 14px;
+      border-radius: 18px;
+      background: rgba(255, 255, 255, 0.62);
+      border: 1px solid rgba(176, 106, 28, 0.12);
+    }
+
+    .idea-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 8px;
+    }
+
+    .idea-name {
+      font-size: 1rem;
+      font-weight: 900;
+    }
+
+    .idea-meta {
+      color: var(--muted);
+      font-size: 0.82rem;
+    }
+
+    .idea-risk {
+      display: inline-flex;
+      align-items: center;
+      padding: 5px 9px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 900;
+      color: #fff8f1;
+      background: linear-gradient(135deg, #8d4b16, #c98728);
+    }
+
+    .idea-risk.chase {
+      background: linear-gradient(135deg, #c43c2f, #df6b5c);
+    }
+
+    .idea-risk.pullback {
+      background: linear-gradient(135deg, #8d4b16, #c98728);
+    }
+
+    .idea-risk.avoid {
+      background: linear-gradient(135deg, #157a52, #2ea56f);
+    }
+
+    .idea-line {
+      margin: 6px 0 0;
+      color: #5f4a39;
+      line-height: 1.65;
+      font-size: 0.9rem;
+    }
+
+    .signal-card {
+      padding: 16px;
+      border-radius: 20px;
+      background: var(--paper-strong);
+      border: 1px solid var(--line);
+    }
+
+    .signal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 8px;
+    }
+
+    .signal-name {
+      font-size: 1rem;
+      font-weight: 800;
+    }
+
+    .signal-score {
+      padding: 6px 10px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 800;
+      background: rgba(176, 106, 28, 0.08);
+      color: var(--accent-deep);
+    }
+
+    .signal-text {
+      margin: 0;
+      color: var(--muted);
+      line-height: 1.6;
+      font-size: 0.93rem;
+    }
+
+    .advice {
+      margin-top: 18px;
+      padding: 18px;
+      border-radius: 24px;
+      background: linear-gradient(180deg, rgba(249, 238, 214, 0.9), rgba(255, 250, 240, 0.95));
+      border: 1px solid rgba(176, 106, 28, 0.16);
+    }
+
+    .advice-title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 10px;
+    }
+
+    .advice-label {
+      margin: 0;
+      font-size: 1.15rem;
+      font-weight: 900;
+      letter-spacing: -0.04em;
+    }
+
+    .advice-badge {
+      padding: 8px 12px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 900;
+      color: white;
+      background: linear-gradient(135deg, #8d4b16, #c98728);
+    }
+
+    .advice-badge.buy {
+      background: linear-gradient(135deg, #c43c2f, #df6b5c);
+    }
+
+    .advice-badge.watch {
+      background: linear-gradient(135deg, #8d4b16, #c98728);
+    }
+
+    .advice-badge.sell {
+      background: linear-gradient(135deg, #157a52, #2ea56f);
+    }
+
+    .advice-body,
+    .tips {
+      margin: 0;
+      color: #5f4a39;
+      line-height: 1.7;
+      font-size: 0.95rem;
+    }
+
+    .mini-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    .mini-card {
+      padding: 12px;
+      border-radius: 16px;
+      background: rgba(255, 255, 255, 0.6);
+    }
+
+    .mini-card strong {
+      display: block;
+      font-size: 1rem;
+      margin-top: 4px;
+    }
+
+    .status {
+      margin-top: 14px;
+      font-size: 0.88rem;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+
+    .rise {
+      color: var(--rise);
+    }
+
+    .fall {
+      color: var(--fall);
+    }
+
+    .neutral {
+      color: var(--accent-deep);
+    }
+
+    .tips {
+      margin-top: 18px;
+      padding: 0 4px;
+      color: var(--muted);
+      font-size: 0.88rem;
+    }
+
+    @media (max-width: 380px) {
+      .app {
+        padding: 16px;
+        border-radius: 24px;
+      }
+
+      .search-row {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <div class="topbar">
+      <span class="eyebrow">A-Share Mobile Desk</span>
+      <h1>掌上股票助手</h1>
+      <p class="subtitle">使用 Tushare 获取 A 股行情，使用 Yahoo Finance 获取国际市场数据，并在手机网页中输出中文情绪与买卖建议。</p>
+    </div>
+
+    <section class="section">
+      <h2 class="section-title">接口配置</h2>
+      <div class="config-grid">
+        <input class="input" id="tushareTokenInput" type="password" placeholder="填写 Tushare Token">
+        <input class="input" id="tushareBaseInput" type="text" placeholder="Tushare 接口地址，默认 https://api.tushare.pro">
+        <input class="input" id="yahooBaseInput" type="text" placeholder="Yahoo Finance 接口或代理地址，默认 https://query1.finance.yahoo.com">
+        <button class="button secondary" id="saveConfigBtn">保存接口配置</button>
+      </div>
+      <p class="config-note">Tushare Token 就填在这里的第一个输入框。页面会优先使用 Tushare；如果权限不足或接口失败，会自动回退到可直接运行的东方财富公开接口。Yahoo Finance 常见公开接口通常不需要 API key，但手机浏览器直连可能遇到跨域限制；如果你有自建代理，把代理基础地址填在这里。</p>
+    </section>
+
+    <section class="section">
+      <h2 class="section-title">输入股票</h2>
+      <div class="search-row">
+        <input class="input" id="symbolInput" type="text" inputmode="numeric" placeholder="输入 6 位代码，例如 600519 / 000001" value="600519" maxlength="6">
+        <button class="button" id="loadBtn">开始监控</button>
+      </div>
+      <div class="chips">
+        <button class="chip" data-symbol="600519">贵州茅台</button>
+        <button class="chip" data-symbol="000001">平安银行</button>
+        <button class="chip" data-symbol="300750">宁德时代</button>
+        <button class="chip" data-symbol="601318">中国平安</button>
+      </div>
+      <div class="status" id="statusText">默认每 15 秒刷新一次实时价格，同时尝试读取美元指数、黄金、原油和美股三大指数。</div>
+    </section>
+
+    <section class="hero">
+      <div class="hero-head">
+        <div>
+          <h2 class="stock-name" id="stockName">贵州茅台</h2>
+          <div class="stock-meta" id="stockMeta">600519 · 上海主板</div>
+        </div>
+        <div class="hero-tags">
+          <div class="tag" id="marketState">准备中</div>
+          <div class="tag source-tag" id="dataSourceTag">数据来源：等待中</div>
+        </div>
+      </div>
+      <div class="price" id="latestPrice">--</div>
+      <div class="delta">
+        <span id="priceDiff">--</span>
+        <span id="pricePct">--</span>
+      </div>
+
+      <div class="stats-grid">
+        <div class="stat-card">
+          <span class="stat-label">成交量</span>
+          <span class="stat-value" id="volumeValue">--</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">成交额</span>
+          <span class="stat-value" id="amountValue">--</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">今开 / 昨收</span>
+          <span class="stat-value" id="openPrevValue">--</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">日内区间</span>
+          <span class="stat-value" id="rangeValue">--</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="overview-card">
+      <div class="sector-head">
+        <h2 class="sector-title">今日交易总览</h2>
+        <span class="sector-badge" id="overviewMode">优先级排序</span>
+      </div>
+      <div class="sector-grid">
+        <div class="mini-card">
+          1. 最值得关注板块
+          <strong id="overviewSector">等待生成...</strong>
+        </div>
+        <div class="mini-card">
+          2. 最值得关注个股
+          <strong id="overviewStock">等待生成...</strong>
+        </div>
+        <div class="mini-card">
+          3. 风险最高个股
+          <strong id="overviewRisk">等待生成...</strong>
+        </div>
+      </div>
+      <p class="sector-copy" id="overviewNarrative">系统会把当天最重要的交易结论压缩成三条，方便开盘前或盘中快速浏览。</p>
+    </section>
+
+    <section class="signal-list">
+      <article class="signal-card">
+        <div class="signal-head">
+          <span class="signal-name">MACD 动能</span>
+          <span class="signal-score" id="macdTag">--</span>
+        </div>
+        <p class="signal-text" id="macdText">等待行情数据...</p>
+      </article>
+
+      <article class="signal-card">
+        <div class="signal-head">
+          <span class="signal-name">RSI 强弱</span>
+          <span class="signal-score" id="rsiTag">--</span>
+        </div>
+        <p class="signal-text" id="rsiText">等待行情数据...</p>
+      </article>
+
+      <article class="signal-card">
+        <div class="signal-head">
+          <span class="signal-name">量价配合</span>
+          <span class="signal-score" id="volumeTag">--</span>
+        </div>
+        <p class="signal-text" id="volumeText">等待行情数据...</p>
+      </article>
+    </section>
+
+    <section class="section">
+      <h2 class="section-title">国际市场影响</h2>
+      <div class="global-grid">
+        <article class="global-card">
+          <span class="global-name">美元指数</span>
+          <strong class="global-price" id="dxyPrice">--</strong>
+          <div class="global-change" id="dxyChange">--</div>
+        </article>
+        <article class="global-card">
+          <span class="global-name">黄金</span>
+          <strong class="global-price" id="goldPrice">--</strong>
+          <div class="global-change" id="goldChange">--</div>
+        </article>
+        <article class="global-card">
+          <span class="global-name">原油</span>
+          <strong class="global-price" id="oilPrice">--</strong>
+          <div class="global-change" id="oilChange">--</div>
+        </article>
+        <article class="global-card">
+          <span class="global-name">道指 / 纳指 / 标普</span>
+          <strong class="global-price" id="usComposite">--</strong>
+          <div class="global-change" id="usCompositeChange">--</div>
+        </article>
+      </div>
+
+      <article class="mood-card">
+        <div class="mood-head">
+          <h2 class="mood-title">A股当日情绪推演</h2>
+          <span class="mood-badge" id="moodBadge">观望</span>
+        </div>
+        <p class="mood-text" id="moodText">等待国际市场数据后，会结合美元、黄金、原油和美股风险偏好判断今天 A 股偏多、偏空还是观望。</p>
+      </article>
+    </section>
+
+    <section class="advice">
+      <div class="advice-title">
+        <h2 class="advice-label">操作建议</h2>
+        <span class="advice-badge watch" id="adviceBadge">观望</span>
+      </div>
+      <p class="advice-body" id="adviceText">页面会综合 MACD、RSI 与量价变化给出参考建议，请结合基本面和风险承受能力使用。</p>
+      <div class="mini-grid">
+        <div class="mini-card">
+          技术面分数
+          <strong id="signalScore">--</strong>
+        </div>
+        <div class="mini-card">
+          国际情绪
+          <strong id="globalScore">--</strong>
+        </div>
+        <div class="mini-card">
+          最后刷新
+          <strong id="updateTime">--</strong>
+        </div>
+      </div>
+    </section>
+
+    <section class="sector-card">
+      <div class="sector-head">
+        <h2 class="sector-title">未来重点板块分析</h2>
+        <span class="sector-badge" id="sectorMode">动态生成</span>
+      </div>
+      <h3 class="sector-name" id="sectorName">等待市场数据...</h3>
+      <div class="sector-grid">
+        <div class="mini-card">
+          关注理由
+          <strong id="sectorReason">等待国际市场、新闻和资金流向数据。</strong>
+        </div>
+        <div class="mini-card">
+          观察信号
+          <strong id="sectorSignal">等待数据...</strong>
+        </div>
+        <div class="mini-card">
+          适合入手时机
+          <strong id="sectorTiming">等待数据...</strong>
+        </div>
+      </div>
+      <p class="sector-copy" id="sectorNarrative">模块会根据当天国际新闻、美元、黄金、美股、原油和 A 股板块资金流动态生成，不固定输出结论。</p>
+      <div class="idea-list" id="stockIdeaList">
+        <article class="idea-card">
+          <div class="idea-head">
+            <span class="idea-name">等待推荐</span>
+            <span class="idea-meta">--</span>
+          </div>
+          <p class="idea-line">理由：当重点板块确定后，这里会自动联动推荐 3 只值得关注的 A 股。</p>
+          <p class="idea-line">观察价位：等待数据...</p>
+          <p class="idea-line">介入时机：等待数据...</p>
+          <p class="idea-line">风险提示：等待数据...</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="flow-card">
+      <div class="sector-head">
+        <h2 class="sector-title">主力资金异动</h2>
+        <span class="sector-badge" id="flowMode">实时筛选</span>
+      </div>
+      <p class="sector-copy" id="flowSummary">这里会优先找出当天主力净流入最明显的股票，并判断它们是否与当前推荐板块一致。</p>
+      <div class="flow-list" id="flowList">
+        <article class="idea-card">
+          <div class="idea-head">
+            <span class="idea-name">等待资金异动数据</span>
+            <span class="idea-meta">--</span>
+          </div>
+          <p class="idea-line">主力净流入：等待数据...</p>
+          <p class="idea-line">板块一致性：等待数据...</p>
+          <p class="idea-line">提示：模块会优先显示当天最强的资金异动股。</p>
+        </article>
+      </div>
+    </section>
+
+    <p class="tips">提示：技术指标只提供辅助判断，不构成投资建议。若数据源临时不可用，页面会保留上次结果并提示重试。</p>
+  </main>
+
+  <script>
+    const REFRESH_INTERVAL = 15000;
+    const DEFAULT_SYMBOL = "600519";
+    const STORAGE_KEY = "mobile-stock-assistant-config-v2";
+    const DEFAULT_CONFIG = {
+      tushareToken: "fcf4f5e2d49efa32a1019962b6482b11da038d0b20bb4b87c3fbbebe",
+      tushareBaseUrl: "https://api.tushare.pro",
+      yahooBaseUrl: "https://query1.finance.yahoo.com"
+    };
+
+    const elements = {
+      tushareTokenInput: document.getElementById("tushareTokenInput"),
+      tushareBaseInput: document.getElementById("tushareBaseInput"),
+      yahooBaseInput: document.getElementById("yahooBaseInput"),
+      saveConfigBtn: document.getElementById("saveConfigBtn"),
+      symbolInput: document.getElementById("symbolInput"),
+      loadBtn: document.getElementById("loadBtn"),
+      statusText: document.getElementById("statusText"),
+      stockName: document.getElementById("stockName"),
+      stockMeta: document.getElementById("stockMeta"),
+      marketState: document.getElementById("marketState"),
+      dataSourceTag: document.getElementById("dataSourceTag"),
+      overviewMode: document.getElementById("overviewMode"),
+      overviewSector: document.getElementById("overviewSector"),
+      overviewStock: document.getElementById("overviewStock"),
+      overviewRisk: document.getElementById("overviewRisk"),
+      overviewNarrative: document.getElementById("overviewNarrative"),
+      latestPrice: document.getElementById("latestPrice"),
+      priceDiff: document.getElementById("priceDiff"),
+      pricePct: document.getElementById("pricePct"),
+      volumeValue: document.getElementById("volumeValue"),
+      amountValue: document.getElementById("amountValue"),
+      openPrevValue: document.getElementById("openPrevValue"),
+      rangeValue: document.getElementById("rangeValue"),
+      macdTag: document.getElementById("macdTag"),
+      macdText: document.getElementById("macdText"),
+      rsiTag: document.getElementById("rsiTag"),
+      rsiText: document.getElementById("rsiText"),
+      volumeTag: document.getElementById("volumeTag"),
+      volumeText: document.getElementById("volumeText"),
+      dxyPrice: document.getElementById("dxyPrice"),
+      dxyChange: document.getElementById("dxyChange"),
+      goldPrice: document.getElementById("goldPrice"),
+      goldChange: document.getElementById("goldChange"),
+      oilPrice: document.getElementById("oilPrice"),
+      oilChange: document.getElementById("oilChange"),
+      usComposite: document.getElementById("usComposite"),
+      usCompositeChange: document.getElementById("usCompositeChange"),
+      moodBadge: document.getElementById("moodBadge"),
+      moodText: document.getElementById("moodText"),
+      adviceBadge: document.getElementById("adviceBadge"),
+      adviceText: document.getElementById("adviceText"),
+      sectorMode: document.getElementById("sectorMode"),
+      sectorName: document.getElementById("sectorName"),
+      sectorReason: document.getElementById("sectorReason"),
+      sectorSignal: document.getElementById("sectorSignal"),
+      sectorTiming: document.getElementById("sectorTiming"),
+      sectorNarrative: document.getElementById("sectorNarrative"),
+      stockIdeaList: document.getElementById("stockIdeaList"),
+      flowMode: document.getElementById("flowMode"),
+      flowSummary: document.getElementById("flowSummary"),
+      flowList: document.getElementById("flowList"),
+      signalScore: document.getElementById("signalScore"),
+      globalScore: document.getElementById("globalScore"),
+      updateTime: document.getElementById("updateTime")
+    };
+
+    let activeSymbol = DEFAULT_SYMBOL;
+    let refreshTimer = null;
+    let runtimeConfig = loadConfig();
+
+    function loadConfig() {
+      try {
+        const saved = JSON.parse(window.localStorage.getItem(STORAGE_KEY) || "{}");
+        return { ...DEFAULT_CONFIG, ...saved };
+      } catch (error) {
+        return { ...DEFAULT_CONFIG };
+      }
+    }
+
+    function saveConfig() {
+      runtimeConfig = {
+        tushareToken: elements.tushareTokenInput.value.trim(),
+        tushareBaseUrl: normalizeBaseUrl(elements.tushareBaseInput.value.trim() || DEFAULT_CONFIG.tushareBaseUrl),
+        yahooBaseUrl: normalizeBaseUrl(elements.yahooBaseInput.value.trim() || DEFAULT_CONFIG.yahooBaseUrl)
+      };
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(runtimeConfig));
+      elements.statusText.textContent = "接口配置已保存。Tushare Token 会保存在当前浏览器的本地存储中。";
+      if (runtimeConfig.tushareToken) {
+        loadStock(activeSymbol, true);
+        restartRefresh();
+      }
+    }
+
+    function hydrateConfigForm() {
+      elements.tushareTokenInput.value = runtimeConfig.tushareToken || "";
+      elements.tushareBaseInput.value = runtimeConfig.tushareBaseUrl || DEFAULT_CONFIG.tushareBaseUrl;
+      elements.yahooBaseInput.value = runtimeConfig.yahooBaseUrl || DEFAULT_CONFIG.yahooBaseUrl;
+    }
+
+    function normalizeBaseUrl(url) {
+      return String(url || "").replace(/\/+$/, "");
+    }
+
+    function normalizeSymbol(input) {
+      const digits = String(input || "").replace(/\D/g, "").slice(0, 6);
+      if (digits.length !== 6) {
+        throw new Error("请输入 6 位 A 股代码");
+      }
+      return digits;
+    }
+
+    function toTsCode(symbol) {
+      return /^(5|6|9)/.test(symbol) ? `${symbol}.SH` : `${symbol}.SZ`;
+    }
+
+    function getBoardName(symbol) {
+      if (/^688/.test(symbol)) return "科创板";
+      if (/^(300|301)/.test(symbol)) return "创业板";
+      if (/^(000|001|002|003)/.test(symbol)) return "深圳主板";
+      if (/^(600|601|603|605)/.test(symbol)) return "上海主板";
+      return "A股";
+    }
+
+    function formatNumber(value, digits = 2) {
+      return Number.isFinite(value) ? value.toFixed(digits) : "--";
+    }
+
+    function formatSigned(value, digits = 2) {
+      if (!Number.isFinite(value)) return "--";
+      return `${value > 0 ? "+" : ""}${value.toFixed(digits)}`;
+    }
+
+    function formatVolume(value) {
+      if (!Number.isFinite(value)) return "--";
+      if (value >= 100000000) return `${(value / 100000000).toFixed(2)}亿股`;
+      if (value >= 10000) return `${(value / 10000).toFixed(2)}万股`;
+      return `${Math.round(value)}股`;
+    }
+
+    function formatAmount(value) {
+      if (!Number.isFinite(value)) return "--";
+      if (value >= 100000000) return `${(value / 100000000).toFixed(2)}亿元`;
+      if (value >= 10000) return `${(value / 10000).toFixed(2)}万元`;
+      return `${Math.round(value)}元`;
+    }
+
+    function average(values) {
+      const valid = values.filter((item) => Number.isFinite(item));
+      return valid.length ? valid.reduce((sum, item) => sum + item, 0) / valid.length : NaN;
+    }
+
+    function getDirectionClass(value) {
+      if (value > 0) return "rise";
+      if (value < 0) return "fall";
+      return "neutral";
+    }
+
+    function setTextWithClass(element, value, numericSignal) {
+      element.textContent = value;
+      element.classList.remove("rise", "fall", "neutral");
+      element.classList.add(getDirectionClass(numericSignal));
+    }
+
+    function todayString() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, "0");
+      const d = String(now.getDate()).padStart(2, "0");
+      return `${y}${m}${d}`;
+    }
+
+    function daysAgoString(days) {
+      const date = new Date();
+      date.setDate(date.getDate() - days);
+      const y = date.getFullYear();
+      const m = String(date.getMonth() + 1).padStart(2, "0");
+      const d = String(date.getDate()).padStart(2, "0");
+      return `${y}${m}${d}`;
+    }
+
+    function getSecid(symbol) {
+      return /^(5|6|9)/.test(symbol) ? `1.${symbol}` : `0.${symbol}`;
+    }
+
+    async function fetchPublicJson(url) {
+      const response = await fetch(url, {
+        headers: {
+          Accept: "application/json, text/plain, */*"
+        }
+      });
+      if (!response.ok) {
+        throw new Error(`公开接口失败（HTTP ${response.status}）`);
+      }
+      const text = await response.text();
+      try {
+        return JSON.parse(text);
+      } catch (error) {
+        const trimmed = text.trim();
+        const match = trimmed.match(/^[^(]+\((.*)\)\s*;?$/);
+        if (match) {
+          return JSON.parse(match[1]);
+        }
+        throw new Error("公开接口返回了无法解析的数据");
+      }
+    }
+
+    async function requestTushare(apiName, params, fields) {
+      if (!runtimeConfig.tushareToken) {
+        throw new Error("请先在页面顶部填写 Tushare Token");
+      }
+
+      const response = await fetch(runtimeConfig.tushareBaseUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          api_name: apiName,
+          token: runtimeConfig.tushareToken,
+          params,
+          fields
+        })
+      });
+
+      if (!response.ok) {
+        throw new Error(`Tushare 请求失败（HTTP ${response.status}）`);
+      }
+
+      const payload = await response.json();
+      if (payload.code !== 0) {
+        throw new Error(payload.msg || `${apiName} 返回异常`);
+      }
+
+      const fieldsList = payload.data && payload.data.fields ? payload.data.fields : [];
+      const items = payload.data && payload.data.items ? payload.data.items : [];
+      return items.map((row) => Object.fromEntries(fieldsList.map((field, index) => [field, row[index]])));
+    }
+
+    async function fetchStockProfile(tsCode) {
+      const rows = await requestTushare("stock_basic", { ts_code: tsCode, list_status: "L" }, "ts_code,name,market");
+      return rows[0] || { name: tsCode, market: "" };
+    }
+
+    async function fetchStockDaily(tsCode) {
+      const rows = await requestTushare(
+        "daily",
+        { ts_code: tsCode, start_date: daysAgoString(260), end_date: todayString() },
+        "ts_code,trade_date,open,high,low,close,pre_close,change,pct_chg,vol,amount"
+      );
+      if (!rows.length) {
+        throw new Error("Tushare 日线数据为空");
+      }
+      return rows
+        .map((row) => ({
+          date: row.trade_date,
+          open: Number(row.open),
+          high: Number(row.high),
+          low: Number(row.low),
+          close: Number(row.close),
+          prevClose: Number(row.pre_close),
+          change: Number(row.change),
+          pctChange: Number(row.pct_chg),
+          volume: Number(row.vol) * 100,
+          amount: Number(row.amount) * 1000
+        }))
+        .sort((left, right) => left.date.localeCompare(right.date));
+    }
+
+    async function fetchStockFactors(tsCode) {
+      const rows = await requestTushare(
+        "stk_factor",
+        { ts_code: tsCode, start_date: daysAgoString(260), end_date: todayString() },
+        "ts_code,trade_date,macd_dif,macd_dea,macd,rsi_6,rsi_12,rsi_24"
+      );
+      return rows
+        .map((row) => ({
+          date: row.trade_date,
+          dif: Number(row.macd_dif),
+          dea: Number(row.macd_dea),
+          hist: Number(row.macd),
+          rsi6: Number(row.rsi_6),
+          rsi12: Number(row.rsi_12),
+          rsi24: Number(row.rsi_24)
+        }))
+        .sort((left, right) => left.date.localeCompare(right.date));
+    }
+
+    async function fetchRealtimeMinute(tsCode, fallbackDaily) {
+      try {
+        const rows = await requestTushare(
+          "rt_min",
+          { ts_code: tsCode, freq: "1MIN" },
+          "ts_code,time,open,close,high,low,vol,amount"
+        );
+        if (rows.length) {
+          const last = rows[rows.length - 1];
+          return {
+            latest: Number(last.close),
+            open: Number(last.open),
+            high: Number(last.high),
+            low: Number(last.low),
+            volume: Number(last.vol),
+            amount: Number(last.amount),
+            timestamp: last.time
+          };
+        }
+      } catch (error) {
+        return {
+          latest: fallbackDaily.close,
+          open: fallbackDaily.open,
+          high: fallbackDaily.high,
+          low: fallbackDaily.low,
+          volume: fallbackDaily.volume,
+          amount: fallbackDaily.amount,
+          timestamp: `${fallbackDaily.date} 收盘`,
+          minuteFallback: true
+        };
+      }
+
+      return {
+        latest: fallbackDaily.close,
+        open: fallbackDaily.open,
+        high: fallbackDaily.high,
+        low: fallbackDaily.low,
+        volume: fallbackDaily.volume,
+        amount: fallbackDaily.amount,
+        timestamp: `${fallbackDaily.date} 收盘`,
+        minuteFallback: true
+      };
+    }
+
+    async function fetchFallbackRealtime(symbol) {
+      const secid = getSecid(symbol);
+      const data = await fetchPublicJson(
+        `https://push2.eastmoney.com/api/qt/stock/get?ut=fa5fd1943c7b386f172d6893dbfba10b&invt=2&fltt=2&secid=${secid}&fields=f57,f58,f43,f44,f45,f46,f47,f48,f60,f169,f170`
+      );
+      const item = data && data.data;
+      if (!item) {
+        throw new Error("公开实时行情为空");
+      }
+
+      const prevClose = Number(item.f60) / 100;
+      const latest = Number(item.f43) / 100;
+      const open = Number(item.f46) / 100;
+      const high = Number(item.f44) / 100;
+      const low = Number(item.f45) / 100;
+      const volume = Number(item.f47);
+      const amount = Number(item.f48);
+      const latestChange = Number(item.f169) / 100;
+      const latestPct = Number(item.f170) / 100;
+
+      return {
+        name: item.f58 || item.f57 || symbol,
+        latest,
+        prevClose,
+        open,
+        high,
+        low,
+        volume,
+        amount,
+        change: latestChange,
+        pctChange: latestPct,
+        timestamp: "公开接口实时",
+        minuteFallback: false
+      };
+    }
+
+    async function fetchFallbackKlines(symbol) {
+      const secid = getSecid(symbol);
+      const data = await fetchPublicJson(
+        `https://push2his.eastmoney.com/api/qt/stock/kline/get?secid=${secid}&ut=fa5fd1943c7b386f172d6893dbfba10b&fields1=f1,f2,f3,f4,f5,f6&fields2=f51,f52,f53,f54,f55,f56,f57,f58&klt=101&fqt=1&beg=0&end=20500000&lmt=160`
+      );
+      const klines = data && data.data && data.data.klines;
+      if (!Array.isArray(klines) || !klines.length) {
+        throw new Error("公开 K 线数据为空");
+      }
+      return klines.map((line) => {
+        const [date, open, close, high, low, volume, amount, pctChange] = line.split(",");
+        return {
+          date: String(date).replace(/-/g, ""),
+          open: Number(open),
+          high: Number(high),
+          low: Number(low),
+          close: Number(close),
+          prevClose: NaN,
+          change: NaN,
+          pctChange: Number(pctChange),
+          volume: Number(volume),
+          amount: Number(amount)
+        };
+      });
+    }
+
+    function finalizeHistory(history) {
+      return history
+        .map((row, index, list) => {
+          const prevClose = Number.isFinite(row.prevClose) ? row.prevClose : index > 0 ? list[index - 1].close : row.close;
+          const change = Number.isFinite(row.change) ? row.change : row.close - prevClose;
+          const pctChange = Number.isFinite(row.pctChange) ? row.pctChange : (prevClose ? (change / prevClose) * 100 : 0);
+          return {
+            ...row,
+            prevClose,
+            change,
+            pctChange
+          };
+        })
+        .sort((left, right) => left.date.localeCompare(right.date));
+    }
+
+    function emaSeries(values, period) {
+      const multiplier = 2 / (period + 1);
+      const result = [];
+      let ema = values[0];
+      values.forEach((value, index) => {
+        ema = index === 0 ? value : (value - ema) * multiplier + ema;
+        result.push(ema);
+      });
+      return result;
+    }
+
+    function calculateMacdFromCloses(closes) {
+      if (!closes.length) {
+        return null;
+      }
+      const ema12 = emaSeries(closes, 12);
+      const ema26 = emaSeries(closes, 26);
+      const dif = closes.map((_, index) => ema12[index] - ema26[index]);
+      const dea = emaSeries(dif, 9);
+      const hist = dif.map((value, index) => (value - dea[index]) * 2);
+      const lastIndex = hist.length - 1;
+      return {
+        dif: dif[lastIndex],
+        dea: dea[lastIndex],
+        hist: hist[lastIndex],
+        prevHist: hist[Math.max(0, lastIndex - 1)]
+      };
+    }
+
+    function calculateRsi(closes, period = 14) {
+      if (closes.length <= period) {
+        return NaN;
+      }
+      let gains = 0;
+      let losses = 0;
+      for (let index = 1; index <= period; index += 1) {
+        const delta = closes[index] - closes[index - 1];
+        if (delta >= 0) gains += delta;
+        else losses -= delta;
+      }
+      let avgGain = gains / period;
+      let avgLoss = losses / period;
+      for (let index = period + 1; index < closes.length; index += 1) {
+        const delta = closes[index] - closes[index - 1];
+        const gain = delta > 0 ? delta : 0;
+        const loss = delta < 0 ? -delta : 0;
+        avgGain = ((avgGain * (period - 1)) + gain) / period;
+        avgLoss = ((avgLoss * (period - 1)) + loss) / period;
+      }
+      if (avgLoss === 0) {
+        return 100;
+      }
+      const rs = avgGain / avgLoss;
+      return 100 - (100 / (1 + rs));
+    }
+
+    function buildFactorFromHistory(history) {
+      const closes = history.map((item) => item.close);
+      const macd = calculateMacdFromCloses(closes);
+      if (!macd) {
+        return null;
+      }
+      return {
+        ...macd,
+        rsi: calculateRsi(closes, 14)
+      };
+    }
+
+    async function fetchFallbackBundle(symbol) {
+      const [realtime, rawHistory] = await Promise.all([
+        fetchFallbackRealtime(symbol),
+        fetchFallbackKlines(symbol)
+      ]);
+      const history = finalizeHistory(rawHistory);
+      return {
+        profile: { name: realtime.name, market: getBoardName(symbol) },
+        history,
+        realtime: {
+          ...realtime,
+          prevClose: Number.isFinite(realtime.prevClose) ? realtime.prevClose : history[history.length - 1].prevClose
+        },
+        factor: buildFactorFromHistory(history),
+        source: "fallback"
+      };
+    }
+
+    async function fetchAStockBundle(symbol) {
+      const tsCode = toTsCode(symbol);
+      try {
+        const [profile, dailyRows, factorRows] = await Promise.all([
+          fetchStockProfile(tsCode).catch(() => ({ name: symbol, market: "" })),
+          fetchStockDaily(tsCode),
+          fetchStockFactors(tsCode).catch(() => [])
+        ]);
+
+        const history = finalizeHistory(dailyRows.slice(-160));
+        const latestDaily = history[history.length - 1];
+        const previousDaily = history[history.length - 2] || latestDaily;
+        const realtime = await fetchRealtimeMinute(tsCode, latestDaily);
+        const lastFactor = factorRows[factorRows.length - 1];
+        const prevFactor = factorRows[factorRows.length - 2] || lastFactor;
+
+        return {
+          profile,
+          history,
+          realtime: {
+            name: profile.name || symbol,
+            latest: realtime.latest,
+            prevClose: latestDaily.prevClose || previousDaily.close,
+            open: realtime.open,
+            high: realtime.high,
+            low: realtime.low,
+            volume: realtime.volume,
+            amount: realtime.amount,
+            timestamp: realtime.timestamp,
+            minuteFallback: Boolean(realtime.minuteFallback)
+          },
+          factor: lastFactor ? {
+            dif: lastFactor.dif,
+            dea: lastFactor.dea,
+            hist: lastFactor.hist,
+            prevHist: prevFactor ? prevFactor.hist : lastFactor.hist,
+            rsi: [lastFactor.rsi6, lastFactor.rsi12, lastFactor.rsi24].find((item) => Number.isFinite(item))
+          } : buildFactorFromHistory(history),
+          source: "tushare"
+        };
+      } catch (error) {
+        const fallbackBundle = await fetchFallbackBundle(symbol);
+        fallbackBundle.fallbackReason = error.message;
+        return fallbackBundle;
+      }
+    }
+
+    async function requestYahooChart(symbol) {
+      const url = `${runtimeConfig.yahooBaseUrl}/v8/finance/chart/${encodeURIComponent(symbol)}?interval=1d&range=5d&includePrePost=false&events=div%2Csplit`;
+      const response = await fetch(url);
+      if (!response.ok) {
+        throw new Error(`Yahoo 请求失败（HTTP ${response.status}）`);
+      }
+      const payload = await response.json();
+      const result = payload.chart && payload.chart.result && payload.chart.result[0];
+      if (!result) {
+        throw new Error(`${symbol} 数据为空`);
+      }
+      const meta = result.meta || {};
+      const closes = ((result.indicators || {}).quote || [])[0]?.close || [];
+      const validCloses = closes.filter((item) => Number.isFinite(item));
+      const latest = validCloses[validCloses.length - 1];
+      const previous = validCloses[validCloses.length - 2] ?? meta.previousClose;
+      const change = Number.isFinite(latest) && Number.isFinite(previous) ? latest - previous : NaN;
+      const percent = Number.isFinite(change) && Number.isFinite(previous) && previous !== 0 ? (change / previous) * 100 : NaN;
+      return {
+        name: meta.symbol || symbol,
+        latest,
+        change,
+        percent
+      };
+    }
+
+    async function fetchInternationalNews() {
+      const feeds = [
+        "https://feeds.marketwatch.com/marketwatch/topstories/",
+        "https://feeds.marketwatch.com/marketwatch/marketpulse/",
+        "https://www.cnbc.com/id/100003114/device/rss/rss.html"
+      ];
+
+      const feedUrl = `https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(feeds[0])}&count=8`;
+      try {
+        const response = await fetch(feedUrl);
+        if (!response.ok) {
+          throw new Error(`新闻接口失败（HTTP ${response.status}）`);
+        }
+        const payload = await response.json();
+        const items = Array.isArray(payload.items) ? payload.items : [];
+        return items.slice(0, 6).map((item) => ({
+          title: item.title || "",
+          pubDate: item.pubDate || "",
+          source: payload.feed && payload.feed.title ? payload.feed.title : "国际财经新闻"
+        }));
+      } catch (error) {
+        return [];
+      }
+    }
+
+    async function fetchSectorFundFlows() {
+      const url = "https://push2.eastmoney.com/api/qt/clist/get?pn=1&pz=12&po=1&np=1&fltt=2&invt=2&fid=f62&fs=m:90+t:2&fields=f12,f14,f2,f3,f62,f184";
+      const response = await fetch(url);
+      if (!response.ok) {
+        throw new Error(`板块资金流接口失败（HTTP ${response.status}）`);
+      }
+      const payload = await response.json();
+      const diff = payload.data && payload.data.diff ? payload.data.diff : [];
+      if (!Array.isArray(diff) || !diff.length) {
+        return [];
+      }
+      return diff.map((item) => ({
+        code: item.f12,
+        name: item.f14,
+        latest: Number(item.f2),
+        pct: Number(item.f3),
+        netInflow: Number(item.f62),
+        turnover: Number(item.f184)
+      }));
+    }
+
+    async function fetchBoardConstituents(boardCode) {
+      if (!boardCode) {
+        return [];
+      }
+      const url = `https://push2.eastmoney.com/api/qt/clist/get?pn=1&pz=20&po=1&np=1&fltt=2&invt=2&fid=f62&fs=b:${boardCode}&fields=f12,f14,f2,f3,f15,f16,f17,f18,f62,f184`;
+      const response = await fetch(url);
+      if (!response.ok) {
+        throw new Error(`板块成分股接口失败（HTTP ${response.status}）`);
+      }
+      const payload = await response.json();
+      const diff = payload.data && payload.data.diff ? payload.data.diff : [];
+      if (!Array.isArray(diff) || !diff.length) {
+        return [];
+      }
+      return diff.map((item) => ({
+        symbol: String(item.f12 || ""),
+        name: item.f14,
+        latest: Number(item.f2),
+        pct: Number(item.f3),
+        high: Number(item.f15),
+        low: Number(item.f16),
+        open: Number(item.f17),
+        prevClose: Number(item.f18),
+        netInflow: Number(item.f62),
+        turnover: Number(item.f184)
+      }));
+    }
+
+    async function fetchMainMoneyFlows() {
+      const url = "https://push2.eastmoney.com/api/qt/clist/get?pn=1&pz=12&po=1&np=1&fltt=2&invt=2&fid=f62&fs=m:0+t:6,m:0+t:80,m:1+t:2,m:1+t:23&fields=f12,f14,f2,f3,f62,f184";
+      const response = await fetch(url);
+      if (!response.ok) {
+        throw new Error(`主力资金接口失败（HTTP ${response.status}）`);
+      }
+      const payload = await response.json();
+      const diff = payload.data && payload.data.diff ? payload.data.diff : [];
+      if (!Array.isArray(diff) || !diff.length) {
+        return [];
+      }
+      return diff.map((item) => ({
+        symbol: String(item.f12 || ""),
+        name: item.f14,
+        latest: Number(item.f2),
+        pct: Number(item.f3),
+        netInflow: Number(item.f62),
+        turnover: Number(item.f184)
+      }));
+    }
+
+    async function fetchFallbackIdeaQuotes(symbols) {
+      if (!symbols.length) {
+        return [];
+      }
+      const results = await Promise.all(symbols.map(async (symbol) => {
+        try {
+          const quote = await fetchFallbackRealtime(symbol);
+          return {
+            symbol,
+            name: quote.name,
+            latest: quote.latest,
+            pct: quote.prevClose ? ((quote.latest - quote.prevClose) / quote.prevClose) * 100 : NaN,
+            high: quote.high,
+            low: quote.low,
+            open: quote.open,
+            prevClose: quote.prevClose,
+            netInflow: NaN,
+            turnover: NaN
+          };
+        } catch (error) {
+          return null;
+        }
+      }));
+      return results.filter(Boolean);
+    }
+
+    async function fetchGlobalMarkets() {
+      const jobs = {
+        dxy: "^DX-Y.NYB",
+        gold: "GC=F",
+        oil: "CL=F",
+        dow: "^DJI",
+        nasdaq: "^IXIC",
+        sp500: "^GSPC"
+      };
+
+      const entries = await Promise.all(
+        Object.entries(jobs).map(async ([key, symbol]) => {
+          try {
+            return [key, await requestYahooChart(symbol)];
+          } catch (error) {
+            return [key, null];
+          }
+        })
+      );
+
+      return Object.fromEntries(entries);
+    }
+
+    async function fetchMacroSignals() {
+      const [globalMarkets, news, sectorFlows, mainMoneyFlows] = await Promise.all([
+        fetchGlobalMarkets().catch(() => ({})),
+        fetchInternationalNews().catch(() => []),
+        fetchSectorFundFlows().catch(() => []),
+        fetchMainMoneyFlows().catch(() => [])
+      ]);
+      return { globalMarkets, news, sectorFlows, mainMoneyFlows };
+    }
+
+    function describeMacd(macd) {
+      if (!macd || !Number.isFinite(macd.hist)) {
+        return { tag: "缺失", text: "当前数据不足，暂时无法生成 MACD 判断。", score: 0 };
+      }
+      const upward = macd.hist > 0;
+      const accelerating = macd.hist > macd.prevHist;
+      if (upward && accelerating) {
+        return { tag: "偏多", text: `MACD 红柱继续放大，DIF ${formatNumber(macd.dif)} 高于 DEA ${formatNumber(macd.dea)}。`, score: 2 };
+      }
+      if (upward) {
+        return { tag: "多头减速", text: "MACD 仍是红柱，但柱体收敛，说明上行动能还在、只是速度放慢。", score: 1 };
+      }
+      if (accelerating) {
+        return { tag: "空头减弱", text: "MACD 仍在绿柱区，但杀跌力度较前一日有所缓和。", score: 0.5 };
+      }
+      return { tag: "偏空", text: `MACD 绿柱扩大，DIF ${formatNumber(macd.dif)} 仍弱于 DEA ${formatNumber(macd.dea)}。`, score: -2 };
+    }
+
+    function describeRsi(rsi) {
+      if (!Number.isFinite(rsi)) {
+        return { tag: "缺失", text: "当前数据不足，暂时无法生成 RSI 判断。", score: 0 };
+      }
+      if (rsi >= 75) return { tag: "过热", text: `RSI 为 ${formatNumber(rsi)}，股价处在偏热区间，追高风险增加。`, score: -1.5 };
+      if (rsi >= 60) return { tag: "强势", text: `RSI 为 ${formatNumber(rsi)}，多头仍占优，但要留意高位震荡。`, score: 1 };
+      if (rsi <= 25) return { tag: "超卖", text: `RSI 为 ${formatNumber(rsi)}，已经进入超卖区域。`, score: 1.5 };
+      if (rsi <= 40) return { tag: "偏弱", text: `RSI 为 ${formatNumber(rsi)}，说明修复力度还不够。`, score: -0.5 };
+      return { tag: "中性", text: `RSI 为 ${formatNumber(rsi)}，多空暂时均衡。`, score: 0 };
+    }
+
+    function describeVolume(realtime, history) {
+      const avgVolume = average(history.slice(-6, -1).map((item) => item.volume));
+      const ratio = Number.isFinite(avgVolume) && avgVolume > 0 ? realtime.volume / avgVolume : NaN;
+      const priceChangePct = realtime.prevClose ? ((realtime.latest - realtime.prevClose) / realtime.prevClose) * 100 : NaN;
+
+      if (Number.isFinite(ratio) && ratio >= 1.8 && priceChangePct > 0) {
+        return { tag: "放量上攻", text: `实时量能约为近 5 日均量的 ${formatNumber(ratio)} 倍，资金参与度偏强。`, score: 1.5 };
+      }
+      if (Number.isFinite(ratio) && ratio >= 1.5 && priceChangePct < 0) {
+        return { tag: "放量承压", text: `量放大但价格走弱，说明抛压较重。`, score: -1.5 };
+      }
+      if (Number.isFinite(ratio) && ratio <= 0.75) {
+        return { tag: "缩量等待", text: `当前量能只有近 5 日均量的 ${formatNumber(ratio)} 倍，信号可信度一般。`, score: -0.2 };
+      }
+      return { tag: "量能平稳", text: "量价关系整体中性，仍需看趋势能否延续。", score: 0.4 };
+    }
+
+    function scoreUsdIndex(percent) {
+      if (!Number.isFinite(percent)) return 0;
+      if (percent >= 0.5) return -1.6;
+      if (percent >= 0.15) return -0.8;
+      if (percent <= -0.5) return 1.2;
+      if (percent <= -0.15) return 0.6;
+      return 0;
+    }
+
+    function scoreGold(percent) {
+      if (!Number.isFinite(percent)) return 0;
+      if (percent >= 1) return -1.2;
+      if (percent >= 0.3) return -0.6;
+      if (percent <= -1) return 0.8;
+      return 0;
+    }
+
+    function scoreOil(percent) {
+      if (!Number.isFinite(percent)) return 0;
+      if (percent >= 1.8) return -0.8;
+      if (percent <= -1.8) return 0.4;
+      return 0;
+    }
+
+    function scoreUsIndexes(values) {
+      const avgPct = average(values);
+      if (!Number.isFinite(avgPct)) return 0;
+      if (avgPct >= 1) return 2;
+      if (avgPct >= 0.3) return 1;
+      if (avgPct <= -1) return -2;
+      if (avgPct <= -0.3) return -1;
+      return 0;
+    }
+
+    function analyzeGlobalMood(globalMarkets) {
+      const usPercents = [globalMarkets.dow?.percent, globalMarkets.nasdaq?.percent, globalMarkets.sp500?.percent];
+      const total = scoreUsdIndex(globalMarkets.dxy?.percent) + scoreGold(globalMarkets.gold?.percent) + scoreOil(globalMarkets.oil?.percent) + scoreUsIndexes(usPercents);
+      const available = [globalMarkets.dxy, globalMarkets.gold, globalMarkets.oil, globalMarkets.dow, globalMarkets.nasdaq, globalMarkets.sp500].filter((item) => item && Number.isFinite(item.latest)).length;
+
+      if (!available) {
+        return { badge: "观望", text: "Yahoo Finance 数据暂未成功读取，国际情绪先按观望处理。", score: 0, usAverage: NaN };
+      }
+      if (total >= 2) {
+        return { badge: "偏多", text: "美股风险偏好较稳，美元和避险资产压力有限，A 股外部情绪偏支持。", score: total, usAverage: average(usPercents) };
+      }
+      if (total <= -2) {
+        return { badge: "偏空", text: "美元或避险资产偏强、叠加美股承压，A 股更容易先走防御。", score: total, usAverage: average(usPercents) };
+      }
+      return { badge: "观望", text: "国际市场没有形成强一致方向，A 股更需要看内盘量能确认。", score: total, usAverage: average(usPercents) };
+    }
+
+    const SECTOR_RULES = [
+      {
+        name: "黄金有色",
+        aliases: ["贵金属", "黄金", "有色金属"],
+        positiveNews: ["gold", "bullion", "safe haven", "避险", "央行购金", "inflation", "通胀"],
+        negativeNews: ["yield surge", "risk-on"],
+        signalText: "黄金继续强于原油和纳指，且 A 股有色/贵金属板块净流入转正",
+        timingText: "适合在金价续强但板块分时回踩、主力净流入未转负时低吸观察"
+      },
+      {
+        name: "油气能源",
+        aliases: ["油气开采", "石油行业", "能源金属"],
+        positiveNews: ["oil", "opec", "supply cut", "crude", "geopolitical", "中东"],
+        negativeNews: ["demand weak", "recession"],
+        signalText: "油价延续上攻，相关板块主力净流入扩大，且 A 股高开后承接稳定",
+        timingText: "适合在油价突破后，A 股能源链第一次回踩 5 日线附近时观察"
+      },
+      {
+        name: "AI算力",
+        aliases: ["人工智能", "互联网服务", "软件开发", "通信设备", "半导体"],
+        positiveNews: ["ai", "semiconductor", "chip", "nvidia", "cloud", "datacenter", "gpu"],
+        negativeNews: ["export restriction", "regulation", "antitrust"],
+        signalText: "纳指强于道指，半导体和通信板块资金回流，A 股题材分歧缩小",
+        timingText: "适合在高开不追、等第一次缩量回踩后再看能否二次放量上攻"
+      },
+      {
+        name: "消费白马",
+        aliases: ["酿酒行业", "食品饮料", "家电行业", "旅游酒店"],
+        positiveNews: ["consumer", "spending", "retail", "travel", "stimulus", "demand recovery"],
+        negativeNews: ["weak spending", "deflation"],
+        signalText: "美元回落、原油不再冲高，消费龙头放量企稳，北向偏好改善",
+        timingText: "适合在板块缩量调整后放量站回短期均线时分批关注"
+      },
+      {
+        name: "高股息红利",
+        aliases: ["银行", "电力行业", "煤炭行业", "运营商", "中字头"],
+        positiveNews: ["defensive", "yield", "dividend", "volatility", "risk-off"],
+        negativeNews: ["risk-on meltup"],
+        signalText: "美元走强、黄金偏强且美股承压时，红利板块资金若逆势流入更值得看",
+        timingText: "适合在市场情绪转弱但红利板块保持横盘抗跌时低吸观察"
+      }
+    ];
+
+    const SECTOR_STOCK_FALLBACKS = {
+      "黄金有色": ["600489", "601899", "600988"],
+      "油气能源": ["600938", "600028", "601857"],
+      "AI算力": ["300308", "603019", "002230"],
+      "消费白马": ["600519", "000858", "600887"],
+      "高股息红利": ["601398", "600900", "601088"]
+    };
+
+    function normalizeText(text) {
+      return String(text || "").toLowerCase();
+    }
+
+    function matchSectorAlias(sectorName, aliases) {
+      return aliases.some((alias) => String(sectorName || "").includes(alias));
+    }
+
+    function scoreSectorByFlows(rule, sectorFlows) {
+      const matched = sectorFlows.filter((item) => matchSectorAlias(item.name, rule.aliases));
+      if (!matched.length) {
+        return { score: 0, matched: [] };
+      }
+
+      const totalInflow = matched.reduce((sum, item) => sum + (Number.isFinite(item.netInflow) ? item.netInflow : 0), 0);
+      const positiveBoards = matched.filter((item) => item.pct > 0).length;
+      let score = 0;
+
+      if (totalInflow > 0) score += 2;
+      if (positiveBoards >= Math.ceil(matched.length / 2)) score += 1;
+      if (matched.some((item) => item.pct >= 2)) score += 0.8;
+
+      return { score, matched };
+    }
+
+    function scoreSectorByNews(rule, newsItems) {
+      const corpus = newsItems.map((item) => normalizeText(item.title)).join(" | ");
+      if (!corpus) {
+        return 0;
+      }
+      let score = 0;
+      rule.positiveNews.forEach((keyword) => {
+        if (corpus.includes(normalizeText(keyword))) {
+          score += 0.8;
+        }
+      });
+      rule.negativeNews.forEach((keyword) => {
+        if (corpus.includes(normalizeText(keyword))) {
+          score -= 0.5;
+        }
+      });
+      return score;
+    }
+
+    function scoreSectorByMacro(rule, macro) {
+      let score = 0;
+      const dxy = macro.globalMarkets.dxy?.percent;
+      const gold = macro.globalMarkets.gold?.percent;
+      const oil = macro.globalMarkets.oil?.percent;
+      const nasdaq = macro.globalMarkets.nasdaq?.percent;
+      const dow = macro.globalMarkets.dow?.percent;
+      const moodScore = macro.globalMood.score;
+
+      if (rule.name === "黄金有色") {
+        if (gold > 0.5) score += 1.6;
+        if (dxy < -0.15) score += 0.8;
+        if (moodScore < 0) score += 0.5;
+      }
+      if (rule.name === "油气能源") {
+        if (oil > 1) score += 1.8;
+        if (dxy < 0.5) score += 0.3;
+      }
+      if (rule.name === "AI算力") {
+        if (nasdaq > 0.6) score += 1.5;
+        if (nasdaq > dow) score += 0.8;
+        if (moodScore > 0) score += 0.5;
+      }
+      if (rule.name === "消费白马") {
+        if (dxy < -0.1) score += 1.2;
+        if (oil < 0.8) score += 0.5;
+        if (moodScore >= 0) score += 0.4;
+      }
+      if (rule.name === "高股息红利") {
+        if (dxy > 0.2) score += 1.2;
+        if (gold > 0.3) score += 0.6;
+        if (moodScore < 0) score += 1;
+      }
+
+      return score;
+    }
+
+    function buildSectorAnalysis(macro) {
+      const candidates = SECTOR_RULES.map((rule) => {
+        const flowInfo = scoreSectorByFlows(rule, macro.sectorFlows);
+        const newsScore = scoreSectorByNews(rule, macro.news);
+        const macroScore = scoreSectorByMacro(rule, macro);
+        const total = flowInfo.score + newsScore + macroScore;
+        return {
+          rule,
+          total,
+          matchedBoards: flowInfo.matched,
+          reasons: [
+            flowInfo.matched.length ? `A股资金偏向 ${flowInfo.matched.slice(0, 2).map((item) => item.name).join("、")}` : "板块资金流尚未形成强共识",
+            Number.isFinite(newsScore) && newsScore > 0 ? "国际新闻关键词对该方向有催化" : "国际新闻催化一般",
+            macro.globalMood.score > 0 ? "外盘风险偏好没有明显拖累" : "外盘情绪更偏防御"
+          ]
+        };
+      }).sort((left, right) => right.total - left.total);
+
+      const best = candidates[0];
+      if (!best || best.total < 0.8) {
+        return {
+          mode: "信号分散",
+          sectorKey: "",
+          name: "暂时没有特别突出的单一板块",
+          reason: "当天国际市场、新闻线索和 A 股资金流向还没有形成高度一致的主线，说明热点可能轮动很快。",
+          signal: "优先观察板块资金净流入能否连续两次刷新，且对应龙头股缩量回踩后再放量。",
+          timing: "更适合等午后或次日确认板块资金继续集中后再考虑跟踪。",
+          narrative: "当前输出不是固定结论，而是因为当天多组数据分散，系统判断先以观望主线、等待共振为主。",
+          matchedBoards: []
+        };
+      }
+
+      const boardNames = best.matchedBoards.slice(0, 3).map((item) => `${item.name}${Number.isFinite(item.pct) ? `(${formatSigned(item.pct)}%)` : ""}`);
+      const topNews = macro.news.slice(0, 2).map((item) => item.title).filter(Boolean);
+
+      return {
+        mode: "主线候选",
+        sectorKey: best.rule.name,
+        name: best.rule.name,
+        reason: `${best.reasons[0]}；${best.reasons[1]}。${boardNames.length ? ` 当前更贴近的 A 股方向有 ${boardNames.join("、")}。` : ""}`,
+        signal: `${best.rule.signalText}。${topNews.length ? ` 今天参考到的国际新闻线索包括：${topNews.join("；")}。` : ""}`,
+        timing: best.rule.timingText,
+        narrative: `系统会根据美元、黄金、美股、原油、国际新闻标题和 A 股板块资金流实时评分。今天综合得分最高的是“${best.rule.name}”，因此把它列为未来重点关注方向。`,
+        matchedBoards: best.matchedBoards
+      };
+    }
+
+    function buildAdvice(parts, realtime, globalMood) {
+      const techTotal = parts.reduce((sum, item) => sum + item.score, 0);
+      const total = techTotal + globalMood.score;
+      const pct = realtime.prevClose ? ((realtime.latest - realtime.prevClose) / realtime.prevClose) * 100 : 0;
+      let badge = "观望";
+      let action = "观望";
+      let text = "技术面与外部环境都没有出现特别强的一致信号，先观察更稳。";
+
+      if (total >= 4) {
+        badge = "买入";
+        action = "买入";
+        text = "个股技术面和国际情绪形成共振，今天更适合顺势思路，但依然不建议追高满仓。";
+      } else if (total >= 1.5) {
+        badge = "买入";
+        action = "买入";
+        text = "整体略偏多，适合把重点放在回踩承接和量能确认上。";
+      } else if (total <= -4) {
+        badge = "卖出";
+        action = "卖出";
+        text = "技术面和外部环境同时施压，更适合控制风险，已有仓位优先尊重止损止盈。";
+      } else if (total <= -1.5) {
+        badge = "卖出";
+        action = "卖出";
+        text = "情绪和技术面都偏弱，仓位宜收敛。";
+      }
+
+      if (Math.abs(pct) >= 7) {
+        text += " 当日波动已经较大，追单容错率较低。";
+      }
+
+      text += ` 当前国际市场判断为“${globalMood.badge}”。`;
+      return { badge, action, text, techTotal, total };
+    }
+
+    function getAdviceBadgeClass(action) {
+      if (action === "买入") return "buy";
+      if (action === "卖出") return "sell";
+      return "watch";
+    }
+
+    function scoreIdeaStock(stock) {
+      let score = 0;
+      if (Number.isFinite(stock.pct)) score += stock.pct * 1.2;
+      if (Number.isFinite(stock.netInflow) && stock.netInflow > 0) score += 2;
+      if (Number.isFinite(stock.turnover) && stock.turnover > 0) score += Math.min(stock.turnover / 10, 1.5);
+      if (Number.isFinite(stock.latest) && Number.isFinite(stock.open) && stock.latest > stock.open) score += 0.8;
+      return score;
+    }
+
+    function buildObservePrice(stock) {
+      const anchor = Number.isFinite(stock.open) && Number.isFinite(stock.prevClose)
+        ? Math.max(stock.open, stock.prevClose)
+        : stock.latest;
+      const lower = Number.isFinite(anchor) ? anchor * 0.992 : NaN;
+      const upper = Number.isFinite(anchor) ? anchor * 1.005 : NaN;
+      if (!Number.isFinite(lower) || !Number.isFinite(upper)) {
+        return "等待更完整盘口";
+      }
+      return `${formatNumber(lower)} - ${formatNumber(upper)} 元`;
+    }
+
+    function buildIdeaReason(stock, sectorName) {
+      const parts = [];
+      if (Number.isFinite(stock.pct)) {
+        parts.push(`当日涨跌幅 ${formatSigned(stock.pct)}%`);
+      }
+      if (Number.isFinite(stock.netInflow)) {
+        if (stock.netInflow > 0) parts.push("主力净流入为正");
+        else if (stock.netInflow < 0) parts.push("但主力资金仍有分歧");
+      }
+      if (Number.isFinite(stock.latest) && Number.isFinite(stock.open) && stock.latest > stock.open) {
+        parts.push("分时强于开盘价");
+      }
+      const summary = parts.length ? parts.join("，") : "与板块主线联动度较高";
+      return `${stock.name} 与“${sectorName}”主线联动较强，${summary}。`;
+    }
+
+    function buildIdeaTiming(stock) {
+      if (Number.isFinite(stock.pct) && stock.pct >= 5) {
+        return "更适合等首次放量拉升后的回踩确认，不宜追高。";
+      }
+      if (Number.isFinite(stock.latest) && Number.isFinite(stock.prevClose) && stock.latest > stock.prevClose) {
+        return "适合在分时回踩昨收或开盘价附近企稳、且量能不明显转弱时观察。";
+      }
+      return "适合等板块继续净流入、个股重新站回分时均价后再考虑跟踪。";
+    }
+
+    function buildRiskHint(stock) {
+      if (Number.isFinite(stock.pct) && stock.pct >= 7) {
+        return {
+          label: "不建议介入",
+          level: "avoid",
+          reason: "短线涨幅已经过大，情绪透支明显，追进去容易承受高位回落风险。"
+        };
+      }
+      if (Number.isFinite(stock.pct) && stock.pct >= 3.5) {
+        return {
+          label: "等待回踩",
+          level: "pullback",
+          reason: "个股已经有明显拉升，性价比下降，更适合等回踩确认承接后再看。"
+        };
+      }
+      if (Number.isFinite(stock.latest) && Number.isFinite(stock.open) && Number.isFinite(stock.prevClose)) {
+        if (stock.latest > stock.open && stock.open >= stock.prevClose) {
+          return {
+            label: "适合追高",
+            level: "chase",
+            reason: "分时强于开盘和昨收，且尚未进入极端拉升区间，适合轻仓顺势跟踪。"
+          };
+        }
+      }
+      if (Number.isFinite(stock.pct) && stock.pct <= -2) {
+        return {
+          label: "不建议介入",
+          level: "avoid",
+          reason: "个股相对板块偏弱，说明跟风承接不足，贸然介入容易踩到弱势回落。"
+        };
+      }
+      return {
+        label: "等待回踩",
+        level: "pullback",
+        reason: "走势还没有给出足够清晰的顺势买点，先等回踩或放量突破更稳。"
+      };
+    }
+
+    async function buildStockIdeas(sectorAnalysis) {
+      if (!sectorAnalysis || !sectorAnalysis.sectorKey) {
+        return [];
+      }
+
+      const boardCode = sectorAnalysis.matchedBoards && sectorAnalysis.matchedBoards[0] ? sectorAnalysis.matchedBoards[0].code : "";
+      let stocks = [];
+
+      try {
+        stocks = await fetchBoardConstituents(boardCode);
+      } catch (error) {
+        stocks = [];
+      }
+
+      if (!stocks.length) {
+        const fallbackSymbols = SECTOR_STOCK_FALLBACKS[sectorAnalysis.sectorKey] || [];
+        stocks = await fetchFallbackIdeaQuotes(fallbackSymbols);
+      }
+
+      return stocks
+        .filter((stock) => stock && stock.symbol)
+        .sort((left, right) => scoreIdeaStock(right) - scoreIdeaStock(left))
+        .slice(0, 3)
+        .map((stock) => ({
+          symbol: stock.symbol,
+          name: stock.name || stock.symbol,
+          reason: buildIdeaReason(stock, sectorAnalysis.name),
+          observePrice: buildObservePrice(stock),
+          timing: buildIdeaTiming(stock),
+          risk: buildRiskHint(stock)
+        }));
+    }
+
+    function isFlowAligned(flow, sectorAnalysis) {
+      if (!sectorAnalysis || !sectorAnalysis.sectorKey) {
+        return false;
+      }
+      const aliases = (SECTOR_RULES.find((item) => item.name === sectorAnalysis.sectorKey) || {}).aliases || [];
+      return aliases.some((alias) => String(flow.name || "").includes(alias));
+    }
+
+    function buildFlowInsight(flows, sectorAnalysis) {
+      return flows
+        .filter((item) => item && Number.isFinite(item.netInflow))
+        .sort((left, right) => right.netInflow - left.netInflow)
+        .slice(0, 3)
+        .map((flow) => ({
+          ...flow,
+          aligned: isFlowAligned(flow, sectorAnalysis)
+        }));
+    }
+
+    function renderGlobalQuote(priceEl, changeEl, market) {
+      if (!market || !Number.isFinite(market.latest)) {
+        priceEl.textContent = "--";
+        changeEl.textContent = "数据暂缺";
+        changeEl.classList.remove("rise", "fall", "neutral");
+        changeEl.classList.add("neutral");
+        return;
+      }
+      priceEl.textContent = formatNumber(market.latest);
+      changeEl.textContent = `${formatSigned(market.change)} / ${formatSigned(market.percent)}%`;
+      changeEl.classList.remove("rise", "fall", "neutral");
+      changeEl.classList.add(getDirectionClass(market.percent));
+    }
+
+    function renderGlobalMood(globalMarkets) {
+      const mood = analyzeGlobalMood(globalMarkets);
+      renderGlobalQuote(elements.dxyPrice, elements.dxyChange, globalMarkets.dxy);
+      renderGlobalQuote(elements.goldPrice, elements.goldChange, globalMarkets.gold);
+      renderGlobalQuote(elements.oilPrice, elements.oilChange, globalMarkets.oil);
+
+      const usParts = [globalMarkets.dow, globalMarkets.nasdaq, globalMarkets.sp500]
+        .map((item) => item && Number.isFinite(item.percent) ? `${item.name}:${formatSigned(item.percent)}%` : null)
+        .filter(Boolean);
+
+      elements.usComposite.textContent = Number.isFinite(mood.usAverage) ? `${formatSigned(mood.usAverage)}%` : "--";
+      elements.usCompositeChange.textContent = usParts.length ? usParts.join(" / ") : "数据暂缺";
+      elements.usCompositeChange.classList.remove("rise", "fall", "neutral");
+      elements.usCompositeChange.classList.add(getDirectionClass(mood.usAverage));
+      elements.moodBadge.textContent = mood.badge;
+      elements.moodText.textContent = mood.text;
+      elements.globalScore.textContent = `${formatSigned(mood.score, 1)} 分`;
+      return mood;
+    }
+
+    function renderSectorAnalysis(analysis) {
+      elements.sectorMode.textContent = analysis.mode;
+      elements.sectorName.textContent = analysis.name;
+      elements.sectorReason.textContent = analysis.reason;
+      elements.sectorSignal.textContent = analysis.signal;
+      elements.sectorTiming.textContent = analysis.timing;
+      elements.sectorNarrative.textContent = analysis.narrative;
+    }
+
+    function renderStockIdeas(ideas) {
+      if (!ideas.length) {
+        elements.stockIdeaList.innerHTML = `
+          <article class="idea-card">
+            <div class="idea-head">
+              <span class="idea-name">等待个股联动</span>
+              <span class="idea-meta">--</span>
+            </div>
+            <p class="idea-line">理由：当前板块主线还不够清晰，系统暂不强行推荐个股。</p>
+            <p class="idea-line">观察价位：等待板块进一步聚焦。</p>
+            <p class="idea-line">介入时机：等板块资金继续集中后再看。</p>
+            <p class="idea-line">风险提示：不建议介入，原因是当前还没有形成明确主线。</p>
+          </article>
+        `;
+        return;
+      }
+
+      elements.stockIdeaList.innerHTML = ideas.map((idea, index) => `
+        <article class="idea-card">
+          <div class="idea-head">
+            <span class="idea-name">${index + 1}. ${idea.name}</span>
+            <span class="idea-meta">${idea.symbol}</span>
+          </div>
+          <p class="idea-line">理由：${idea.reason}</p>
+          <p class="idea-line">观察价位：${idea.observePrice}</p>
+          <p class="idea-line">介入时机：${idea.timing}</p>
+          <p class="idea-line">风险提示：<span class="idea-risk ${idea.risk.level}">${idea.risk.label}</span>，${idea.risk.reason}</p>
+        </article>
+      `).join("");
+    }
+
+    function renderMainMoneyFlows(flows, sectorAnalysis) {
+      if (!flows.length) {
+        elements.flowMode.textContent = "数据暂缺";
+        elements.flowSummary.textContent = "当天主力资金异动数据暂未成功读取，稍后刷新后会重新比对是否与当前推荐板块一致。";
+        elements.flowList.innerHTML = `
+          <article class="idea-card">
+            <div class="idea-head">
+              <span class="idea-name">暂无主力异动榜</span>
+              <span class="idea-meta">--</span>
+            </div>
+            <p class="idea-line">主力净流入：等待数据...</p>
+            <p class="idea-line">板块一致性：等待数据...</p>
+            <p class="idea-line">提示：稍后刷新后会自动重试。</p>
+          </article>
+        `;
+        return;
+      }
+
+      const alignedCount = flows.filter((item) => item.aligned).length;
+      elements.flowMode.textContent = alignedCount ? "存在共振" : "分化观察";
+      elements.flowSummary.textContent = alignedCount
+        ? `当天最强主力净流入股里，有 ${alignedCount} 只与当前推荐板块“${sectorAnalysis.name}”方向一致，可以优先关注共振标的。`
+        : `当天最强主力净流入股与当前推荐板块“${sectorAnalysis.name}”暂未明显一致，说明资金可能在做分支轮动。`;
+
+      elements.flowList.innerHTML = flows.map((flow, index) => `
+        <article class="idea-card">
+          <div class="idea-head">
+            <span class="idea-name">${index + 1}. ${flow.name}</span>
+            <span class="idea-meta">${flow.symbol}</span>
+          </div>
+          <p class="idea-line">主力净流入：${Number.isFinite(flow.netInflow) ? formatAmount(flow.netInflow) : "--"}，涨跌幅 ${formatSigned(flow.pct)}%</p>
+          <p class="idea-line">板块一致性：${flow.aligned ? `与当前推荐板块“${sectorAnalysis.name}”一致` : "暂不一致，偏独立异动"}</p>
+          <p class="idea-line">提示：${flow.aligned ? "主线和资金形成同向共振，可优先列入观察名单。" : "资金很强，但若没有板块共振，持续性要打折扣。"} </p>
+        </article>
+      `).join("");
+    }
+
+    function renderOverview(sectorAnalysis, stockIdeas, mainMoneyFlows) {
+      const topSector = sectorAnalysis && sectorAnalysis.sectorKey
+        ? `${sectorAnalysis.name}：${sectorAnalysis.reason}`
+        : "暂无清晰主线：今天板块信号分散，先观察。";
+
+      const topIdea = stockIdeas && stockIdeas.length
+        ? `${stockIdeas[0].name}（${stockIdeas[0].symbol}）：${stockIdeas[0].reason}`
+        : "暂无重点个股：等待板块主线进一步聚焦。";
+
+      const riskyFromIdeas = (stockIdeas || []).find((item) => item.risk && item.risk.label === "不建议介入");
+      const riskyFromFlows = (mainMoneyFlows || []).find((item) => !item.aligned);
+      const topRisk = riskyFromIdeas
+        ? `${riskyFromIdeas.name}（${riskyFromIdeas.symbol}）：${riskyFromIdeas.risk.reason}`
+        : riskyFromFlows
+          ? `${riskyFromFlows.name}（${riskyFromFlows.symbol}）：主力资金很强，但和当前主线不一致，持续性风险更高。`
+          : "暂无高风险提示：目前强势个股没有出现特别极端的风险标签。";
+
+      elements.overviewSector.textContent = topSector;
+      elements.overviewStock.textContent = topIdea;
+      elements.overviewRisk.textContent = topRisk;
+      elements.overviewNarrative.textContent = "总览会优先把今天最重要的交易结论压缩成三条，顺序依次是主线板块、首选个股、最需要回避的风险点。";
+    }
+
+    async function renderDashboard(symbol, bundle, macroData) {
+      const realtime = bundle.realtime;
+      const macdInfo = describeMacd(bundle.factor);
+      const rsiInfo = describeRsi(bundle.factor && bundle.factor.rsi);
+      const volumeInfo = describeVolume(realtime, bundle.history);
+      const globalMood = renderGlobalMood((macroData && macroData.globalMarkets) || {});
+      const advice = buildAdvice([macdInfo, rsiInfo, volumeInfo], realtime, globalMood);
+      const sectorAnalysis = buildSectorAnalysis({
+        globalMarkets: (macroData && macroData.globalMarkets) || {},
+        globalMood,
+        news: (macroData && macroData.news) || [],
+        sectorFlows: (macroData && macroData.sectorFlows) || []
+      });
+      const stockIdeas = await buildStockIdeas(sectorAnalysis);
+      const mainMoneyFlows = buildFlowInsight((macroData && macroData.mainMoneyFlows) || [], sectorAnalysis);
+      const diff = realtime.latest - realtime.prevClose;
+      const pct = realtime.prevClose ? (diff / realtime.prevClose) * 100 : 0;
+
+      elements.stockName.textContent = realtime.name;
+      const sourceLabel = bundle.source === "tushare" ? "Tushare" : "公开源回退";
+      elements.stockMeta.textContent = `${symbol} · ${getBoardName(symbol)} · ${sourceLabel}${realtime.minuteFallback ? " · 分钟数据回退到日线" : ""}`;
+      elements.marketState.textContent = bundle.source === "tushare" ? (realtime.minuteFallback ? "日线回退" : "分钟监控") : "公开源监控";
+      elements.dataSourceTag.textContent = `数据来源：${sourceLabel}`;
+
+      setTextWithClass(elements.latestPrice, formatNumber(realtime.latest), diff);
+      setTextWithClass(elements.priceDiff, `${formatSigned(diff)} 元`, diff);
+      setTextWithClass(elements.pricePct, `${formatSigned(pct)}%`, diff);
+
+      elements.volumeValue.textContent = formatVolume(realtime.volume);
+      elements.amountValue.textContent = formatAmount(realtime.amount);
+      elements.openPrevValue.textContent = `${formatNumber(realtime.open)} / ${formatNumber(realtime.prevClose)}`;
+      elements.rangeValue.textContent = `${formatNumber(realtime.low)} - ${formatNumber(realtime.high)}`;
+
+      elements.macdTag.textContent = macdInfo.tag;
+      elements.macdText.textContent = macdInfo.text;
+      elements.rsiTag.textContent = rsiInfo.tag;
+      elements.rsiText.textContent = rsiInfo.text;
+      elements.volumeTag.textContent = volumeInfo.tag;
+      elements.volumeText.textContent = volumeInfo.text;
+
+      elements.adviceBadge.textContent = advice.badge;
+      elements.adviceBadge.classList.remove("buy", "watch", "sell");
+      elements.adviceBadge.classList.add(getAdviceBadgeClass(advice.action));
+      elements.adviceText.textContent = advice.text;
+      renderSectorAnalysis(sectorAnalysis);
+      renderStockIdeas(stockIdeas);
+      renderMainMoneyFlows(mainMoneyFlows, sectorAnalysis);
+      renderOverview(sectorAnalysis, stockIdeas, mainMoneyFlows);
+      elements.signalScore.textContent = `${formatSigned(advice.techTotal, 1)} 分`;
+      elements.updateTime.textContent = realtime.timestamp || "--";
+      if (bundle.source === "tushare") {
+        elements.statusText.textContent = "已完成 Tushare + Yahoo Finance 联合分析，默认每 15 秒重试刷新一次。";
+      } else {
+        elements.statusText.textContent = `Tushare 不可用，已自动切换到公开 A 股数据源。${bundle.fallbackReason ? ` 原因：${bundle.fallbackReason}。` : ""} 当前 15 秒自动刷新。`;
+      }
+    }
+
+    function setLoading(message) {
+      elements.statusText.textContent = message;
+      elements.marketState.textContent = "加载中";
+    }
+
+    function setError(message) {
+      elements.statusText.textContent = message;
+      elements.marketState.textContent = "数据异常";
+    }
+
+    async function loadStock(symbol, silent = false) {
+      const normalized = normalizeSymbol(symbol);
+      activeSymbol = normalized;
+      elements.symbolInput.value = normalized;
+
+      if (!runtimeConfig.tushareToken) {
+        setError("请先在页面顶部的“接口配置”里填写 Tushare Token，再开始监控。");
+        return;
+      }
+
+      if (!silent) {
+        setLoading(`正在通过 Tushare 读取 ${normalized}，并通过 Yahoo Finance 读取国际市场数据...`);
+      }
+
+      try {
+        const [bundle, macroData] = await Promise.all([
+          fetchAStockBundle(normalized),
+          fetchMacroSignals().catch(() => ({ globalMarkets: {}, news: [], sectorFlows: [] }))
+        ]);
+        await renderDashboard(normalized, bundle, macroData);
+      } catch (error) {
+        const maybeCors = /Failed to fetch|NetworkError/i.test(String(error.message));
+        const extra = maybeCors ? " 如果你在手机浏览器里直连失败，通常是跨域限制，请把页面顶部的接口地址改成你的代理地址。" : "";
+        setError(`数据拉取失败：${error.message}。${extra}`);
+      }
+    }
+
+    function restartRefresh() {
+      if (refreshTimer) {
+        clearInterval(refreshTimer);
+      }
+      refreshTimer = window.setInterval(() => {
+        loadStock(activeSymbol, true);
+      }, REFRESH_INTERVAL);
+    }
+
+    function handleSubmit() {
+      try {
+        loadStock(normalizeSymbol(elements.symbolInput.value));
+        restartRefresh();
+      } catch (error) {
+        setError(error.message);
+      }
+    }
+
+    elements.saveConfigBtn.addEventListener("click", saveConfig);
+    elements.loadBtn.addEventListener("click", handleSubmit);
+    elements.symbolInput.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") handleSubmit();
+    });
+
+    document.querySelectorAll(".chip").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        elements.symbolInput.value = chip.dataset.symbol || DEFAULT_SYMBOL;
+        handleSubmit();
+      });
+    });
+
+    hydrateConfigForm();
+    if (runtimeConfig.tushareToken) {
+      loadStock(DEFAULT_SYMBOL);
+      restartRefresh();
+    } else {
+      setError("请先在页面顶部填写 Tushare Token。Yahoo Finance 默认不需要 API key。");
+    }
+  </script>
+</body>
+</html>
